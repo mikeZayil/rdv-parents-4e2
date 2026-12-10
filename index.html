@@ -89,11 +89,13 @@ document.getElementById('f').addEventListener('submit', async (ev) => {
       })
     });
     const d = await r.json();
-    show(d.message, d.ok);
     if (d.ok) {
+      const creneau = sel.options[sel.selectedIndex].textContent;
+      show('Rendez-vous avec le professeur principal au collège de votre enfant : ' + creneau + '. Faites une capture d\'écran de cette page.', true);
       ev.target.reset();
       await chargerCreneaux();
     } else {
+      show(d.message, false);
       await chargerCreneaux();
     }
   } catch (e) {
