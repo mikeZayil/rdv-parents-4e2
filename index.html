@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rendez-vous parents - inscription</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 560px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; }
+  label { display: block; margin-top: 1rem; font-weight: 600; }
+  input, select { width: 100%; padding: .6rem; font-size: 1rem; box-sizing: border-box; margin-top: .3rem; }
+  button { margin-top: 1.5rem; width: 100%; padding: .8rem; font-size: 1.05rem; background: #1f6feb; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+  button:disabled { background: #999; }
+  .msg { margin-top: 1rem; padding: .8rem; border-radius: 6px; display: none; }
+  .ok { background: #dafbe1; display: block; }
+  .err { background: #ffebe9; display: block; }
+  .note { color: #555; font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>Rendez-vous parents-professeur</h1>
+<p class="note">Chaque rendez-vous dure environ 10 minutes. Un créneau pris disparaît de la liste.</p>
+<p class="note"><strong>Inscriptions jusqu'au jeudi 17 décembre à 13h30.</strong></p>
+
+<form id="f">
+  <label for="parent">Nom du parent</label>
+  <input id="parent" name="parent" required autocomplete="name">
+
+  <label for="eleve">Prénom de l'élève</label>
+  <input id="eleve" name="eleve" required>
+
+  <label for="creneau">Créneau souhaité</label>
+  <select id="creneau" name="creneau" required>
+    <option value="">Chargement des créneaux...</option>
+  </select>
+
+  <button id="btn" type="submit" disabled>S'inscrire</button>
+</form>
+<p class="note">Ce site ne conserve aucune donnée. Les informations saisies sont enregistrées dans un tableau Google accessible uniquement à l'enseignant, et supprimées après le 17 décembre.</p>
+<div id="msg" class="msg"></div>
+
+<script>
+// À remplacer par l'URL de déploiement Apps Script (se termine par /exec)
+const API_URL = 'https://script.google.com/macros/s/AKfycbwMbCy9cQDEKEDasAC5gsMKfaZ6ajb0DtuOQWQDcnSi_TKgELeLC4WIlGZynuCrw9U9dA/exec';
+
+const sel = document.getElementById('creneau');
+const btn = document.getElementById('btn');
+const msg = document.getElementById('msg');
+
+function show(text, ok) {
+  msg.textContent = text;
+  msg.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+
+async function chargerCreneaux() {
+  try {
+    const r = await fetch(API_URL);
+    const d = await r.json();
+    const libres = d.slots.filter(s => s.libre);
+    sel.innerHTML = '<option value="">-- Choisir --</option>';
+    if (libres.length === 0) {
+      sel.innerHTML = '<option value="">Plus aucun créneau disponible</option>';
+      return;
+    }
+    libres.forEach(s => {
+      const o = document.createElement('option');
+      o.value = s.id;
+      o.textContent = s.date + ' à ' + s.heure;
+      sel.appendChild(o);
+    });
+    btn.disabled = false;
+  } catch (e) {
+    sel.innerHTML = '<option value="">Impossible de charger les créneaux</option>';
+    show('Impossible de charger les créneaux. Réessayez plus tard.', false);
+  }
+}
+
+document.getElementById('f').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  btn.disabled = true;
+  try {
+    const r = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        id: sel.value,
+        parent: document.getElementById('parent').value,
+        eleve: document.getElementById('eleve').value
+      })
+    });
+    const d = await r.json();
+    show(d.message, d.ok);
+    if (d.ok) {
+      ev.target.reset();
+      await chargerCreneaux();
+    } else {
+      await chargerCreneaux();
+    }
+  } catch (e) {
+    show('Erreur réseau. Réessayez.', false);
+  }
+  btn.disabled = false;
+});
+
+chargerCreneaux();
+</script>
+</body>
+</html>
